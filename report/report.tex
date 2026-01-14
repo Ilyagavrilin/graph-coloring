@@ -1,0 +1,148 @@
+\documentclass[a4paper,11pt]{article}
+
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{geometry}
+\geometry{margin=1in}
+
+\title{Study of Exact and Approximate Algorithms for Graph Coloring}
+\author{Ilya Gavrilin}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\section{Problem Description}
+
+We study the \textbf{graph coloring} problem.
+
+\textbf{Input:} an undirected simple graph \(G=(V,E)\), where \(|V|=n\).
+
+\textbf{Task:} assign a color to each vertex so that adjacent vertices have different colors.
+
+\textbf{Goal:} minimize the number of used colors.
+This minimum number is called the \textbf{chromatic number} \(\chi(G)\).
+
+Graph coloring is NP-hard, so exact solutions do not scale well for large graphs.
+
+\section{Part 1: Exact Solution Using Z3}
+
+To find the exact chromatic number, we solve a sequence of decision problems.
+
+\begin{quote}
+\textbf{k-COLORABILITY:} does the graph admit a valid coloring using at most \(k\) colors?
+\end{quote}
+
+For a fixed \(k\), the problem is encoded as an SMT formula and solved using the Z3 solver.
+We start from a lower bound and increase \(k\) until a satisfiable solution is found.
+
+\subsection*{SMT Model}
+
+For each vertex \(v\), an integer variable \(c_v\) is created.
+
+Constraints:
+\begin{itemize}
+  \item \(0 \le c_v < k\)
+  \item for every edge \((u,v)\): \(c_u \neq c_v\)
+\end{itemize}
+
+If the formula is satisfiable, the model gives a valid coloring.
+
+\subsection*{Upper Bound}
+
+Before calling Z3, a greedy coloring is computed.
+Its number of colors is used as an upper bound on \(\chi(G)\).
+
+\subsection*{Complexity}
+
+Let \(n=|V|\) and \(m=|E|\).
+
+\begin{itemize}
+  \item Greedy upper bound: \(\Theta(n+m)\)
+  \item SMT formula size: \(\Theta(n+m)\)
+  \item Solver runtime: exponential in the worst case
+\end{itemize}
+
+Overall worst-case complexity:
+\[
+\Theta\bigl(n \cdot T_{\text{SAT}}(n,m)\bigr)
+\]
+
+\section{Part 2: Approximation Algorithm}
+
+We also implement a polynomial-time approximation algorithm.
+
+\subsection*{Algorithm}
+
+We use greedy coloring with Welsh--Powell order:
+\begin{enumerate}
+  \item Sort vertices by decreasing degree
+  \item Assign the smallest available color
+\end{enumerate}
+
+\subsection*{Correctness}
+
+A vertex never receives a color already used by its neighbors.
+Therefore, the algorithm always produces a valid coloring.
+
+\subsection*{Approximation Guarantee}
+
+Let \(\Delta\) be the maximum degree of the graph.
+At most \(\Delta\) colors can be forbidden for a vertex, so the algorithm uses at most \(\Delta+1\) colors.
+
+Since \(\chi(G) \ge 1\), the approximation ratio is at most \(n\).
+
+\subsection*{Complexity}
+
+\[
+\Theta(n \log n + m)
+\]
+
+This is much faster than the exact solver.
+
+\section{Experimental Results}
+
+We benchmarked both solvers on random and structured graphs.
+The exact solver was run without timeout for these instances.
+
+\subsection*{Exact Solver Results}
+
+\begin{center}
+\begin{tabular}{lrrrr}
+\toprule
+Graph & \(n\) & \(m\) & \(\chi(G)\) & Time (s) \\
+\midrule
+c101 & 101 & 101 & 3 & 0.037 \\
+g30  & 30  & 86  & 4 & 0.035 \\
+g60  & 60  & 335 & 5 & 4.789 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+We observe that runtime increases quickly with graph size and density.
+
+\subsection*{Exact vs Approximate Comparison}
+
+\begin{center}
+\begin{tabular}{lrrrrr}
+\toprule
+Graph & \(k_{\text{opt}}\) & \(k_{\text{apx}}\) & Ratio & \(t_{\text{opt}}\) & \(t_{\text{apx}}\) \\
+\midrule
+c101 & 3 & 3 & 1.00 & 0.039 & 0.00006 \\
+g30  & 4 & 5 & 1.25 & 0.034 & 0.00004 \\
+g60  & 6 & 7 & 1.17 & 2.79  & 0.00010 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The approximation algorithm is several orders of magnitude faster.
+The approximation ratio is close to 1 for all tested graphs.
+
+\section{Conclusion}
+
+The exact solver guarantees optimal solutions but becomes slow as graph size grows.
+The greedy approximation algorithm is extremely fast and produces near-optimal results in practice.
+
+This experiment clearly demonstrates the trade-off between optimality and efficiency when solving NP-hard problems.
+
+\end{document}
